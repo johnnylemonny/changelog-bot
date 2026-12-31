@@ -4,9 +4,5 @@
  * @returns URL-safe base64 string using -_ and no = padding.
  */
 export function base64url(input: string | Buffer): string {
-  return Buffer.from(input)
-    .toString('base64')
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
+  return Buffer.from(input).toString('base64url');
 }
