@@ -8,6 +8,8 @@ import {
   SECTION_REVERTED,
   SECTION_TEST,
 } from '@/constants/changelog.js';
+import { parseDryRunJsonDiagnostics } from '@/utils/dry-run-json-report.js';
+import { isRecord } from '@/utils/is.js';
 
 /** Evaluation verdict for one measured check. */
 export type MetricStatus = 'PASS' | 'FAIL' | 'NOT_EVALUATED';
@@ -376,13 +378,35 @@ export function extractChangelogMarkdown(stdout: string): string {
 }
 
 /**
- * Infer the release outcome kind from dry-run diagnostics text.
+ * Read a valid outcome kind from a parsed dry-run JSON report.
+ * @param report Parsed JSON value, when the report could be parsed.
+ * @returns Outcome kind, or undefined when the report has no valid kind.
+ */
+function outcomeKindFromReport(
+  report: unknown,
+): 'release' | 'no-changes' | undefined {
+  if (!isRecord(report) || !isRecord(report.outcome)) return undefined;
+  const { kind } = report.outcome;
+  return kind === 'release' || kind === 'no-changes' ? kind : undefined;
+}
+
+/**
+ * Infer the release outcome kind from dry-run diagnostics.
+ * WHY: The evaluator runs the CLI with `--dry-run-json-report`, which emits
+ * `outcome.kind` as JSON instead of the human-readable `Release outcome:` line.
+ * Read the JSON report first and keep the text line as a fallback for
+ * non-JSON diagnostics.
  * @param stdout Full CLI stdout.
- * @returns Outcome kind when the diagnostic line is present.
+ * @returns Outcome kind when the JSON report or diagnostic line is present.
  */
 export function extractOutcomeKind(
   stdout: string,
 ): ParsedChangelogRelease['outcomeKind'] {
+  const parsedReport = parseDryRunJsonDiagnostics(stdout);
+  if (parsedReport.status === 'parsed') {
+    const kindFromReport = outcomeKindFromReport(parsedReport.report);
+    if (kindFromReport) return kindFromReport;
+  }
   const match = /Release outcome:\s*(release|no-changes)/.exec(stdout);
   if (!match) return 'unknown';
   return match[1] as 'release' | 'no-changes';

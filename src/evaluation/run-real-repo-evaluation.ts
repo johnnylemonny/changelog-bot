@@ -19,12 +19,18 @@ import {
   type RealRepoEvaluationCase,
 } from '@/evaluation/real-repo-evaluation.js';
 import type { MetadataLookupFailureReason } from '@/types/github.js';
+import {
+  parseDryRunJsonDiagnostics,
+  type DryRunDiagnosticsParseResult,
+} from '@/utils/dry-run-json-report.js';
 import { isArray, isNumber, isRecord, isString } from '@/utils/is.js';
+
+export { parseDryRunJsonDiagnostics };
+export type { DryRunDiagnosticsParseResult };
 
 const DEFAULT_OUTPUT_DIRECTORY = path.join('evaluations', 'reports');
 const DEFAULT_CACHE_DIRECTORY = path.join('evaluations', 'real-repo', '.cache');
 const AUDIENCES = ['all', 'user'] as const;
-const DRY_RUN_REPORT_HEADER = '==== DRY RUN (no PR) ====';
 const MAX_DIAGNOSTIC_REASON_COUNT = 20;
 const MAX_DIAGNOSTIC_REASON_LENGTH = 1000;
 const MIN_CREDENTIAL_TOKEN_SUFFIX_LENGTH = 20;
@@ -74,11 +80,6 @@ export type SanitizedRunDiagnostics = {
     fallbackReasons: string[];
   };
 };
-
-/** Parsed JSON report or an explicit indication that parsing failed. */
-export type DryRunDiagnosticsParseResult =
-  | { status: 'parsed'; report: unknown }
-  | { status: 'missing' | 'malformed'; fallbackReason: string };
 
 /** One complete run retained only when its audience fails determinism. */
 export type DeterminismFailureArtifact = {
@@ -185,65 +186,6 @@ export function sanitizeRunDiagnostics(
       failureCounts,
       fallbackReasons: sanitizeReasonList(sourceMetadata.fallbackReasons),
     },
-  };
-}
-
-/**
- * Extract the JSON object emitted after the CLI's dry-run header.
- * @param stdout Complete CLI stdout.
- * @returns Parsed report or an explicit missing/malformed result.
- */
-export function parseDryRunJsonDiagnostics(
-  stdout: string,
-): DryRunDiagnosticsParseResult {
-  const headerIndex = stdout.indexOf(DRY_RUN_REPORT_HEADER);
-  if (headerIndex < 0) {
-    return {
-      status: 'missing',
-      fallbackReason: 'Dry-run JSON report header was not found',
-    };
-  }
-  const start =
-    stdout.indexOf('\n', headerIndex + DRY_RUN_REPORT_HEADER.length) + 1;
-  if (start === 0 || stdout[start] !== '{') {
-    return {
-      status: 'malformed',
-      fallbackReason: 'JSON diagnostic report did not follow the dry-run header',
-    };
-  }
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let index = start; index < stdout.length; index += 1) {
-    const character = stdout[index];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === '"') inString = false;
-      continue;
-    }
-    if (character === '"') inString = true;
-    else if (character === '{') depth += 1;
-    else if (character === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        try {
-          return {
-            status: 'parsed',
-            report: JSON.parse(stdout.slice(start, index + 1)) as unknown,
-          };
-        } catch {
-          return {
-            status: 'malformed',
-            fallbackReason: 'JSON diagnostic report could not be parsed',
-          };
-        }
-      }
-    }
-  }
-  return {
-    status: 'malformed',
-    fallbackReason: 'JSON diagnostic report ended before its object closed',
   };
 }
 
