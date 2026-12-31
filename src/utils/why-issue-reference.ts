@@ -1,17 +1,11 @@
 import { isSafeInteger } from '@/utils/is.js';
+import type { WhyRepositoryIdentity } from '@/utils/why-repository.js';
 
 /** Maximum number of linked issues to resolve per PR to bound network and token overhead. */
 export const MAX_LINKED_ISSUES_PER_PR = 2;
 
 /** Repository identity used to validate linked issue references and URLs. */
-export type LinkedIssueRepository = {
-  /** Repository owner or organization. */
-  owner: string;
-  /** Repository name. */
-  repo: string;
-  /** Web hostname used by issue links, default to github.com. */
-  host?: string;
-};
+export type LinkedIssueRepository = WhyRepositoryIdentity;
 
 // WHY: Match GitHub closing keywords preceding an issue reference or URL.
 // Handles Markdown links [label](url), direct URLs, or shorthand #123 / owner/repo#123.
