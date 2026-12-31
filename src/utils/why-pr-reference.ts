@@ -1,4 +1,5 @@
 import { isSafeInteger } from '@/utils/is.js';
+import type { WhyRepositoryIdentity } from '@/utils/why-repository.js';
 
 const PULL_URL_PR_NUMBER_RE =
   /\b(?<pullUrl>https?:\/\/[^\s)]+\/pull\/(?<prNumber>\d+)\b)/gi;
@@ -9,14 +10,7 @@ const PR_SUFFIX_RE =
 const AUTHOR_RE = /\sby\s@(?<author>[\w-]+(?:\[bot\])?)/i;
 
 /** Repository identity used to validate authoritative pull request links. */
-export type WhyRepository = {
-  /** Repository owner or organization. */
-  owner: string;
-  /** Repository name. */
-  repo: string;
-  /** Web hostname used by pull request links. */
-  host?: string;
-};
+export type WhyRepository = WhyRepositoryIdentity;
 
 type OwningPrReference = {
   /** Pull request number parsed from the authoritative reference. */
