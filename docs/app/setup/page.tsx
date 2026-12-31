@@ -98,6 +98,28 @@ const reusableWorkflow = [
   '      REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
 ].join('\n');
 
+const tokenChanges = [
+  {
+    value: 'action',
+    label: 'Composite Action',
+    language: 'yaml',
+    code: [
+      '        env:',
+      '          GITHUB_TOKEN: ${{ secrets.REPO_TOKEN }} # PAT or App installation token',
+    ].join('\n'),
+    copy: { ariaLabel: 'Copy GitHub Action token change' },
+  },
+  {
+    value: 'reusable',
+    label: 'Reusable workflow',
+    language: 'yaml',
+    code: [
+      '    secrets:',
+      '      REPO_TOKEN: ${{ secrets.REPO_TOKEN }} # PAT or App installation token',
+    ].join('\n'),
+    copy: { ariaLabel: 'Copy reusable workflow token change' },
+  },
+] as const;
 const setupMethods = [
   {
     title: 'CLI',
@@ -267,6 +289,77 @@ export default function SetupPage() {
         </p>
       </section>
 
+      <section
+        className='setup-section'
+        id='workflow-approvals'
+        aria-labelledby='workflow-approvals-title'
+      >
+        <div className='section-heading'>
+          <h2 id='workflow-approvals-title'>Workflow runs and approvals</h2>
+        </div>
+        <p className='section-description'>
+          A changelog PR created with the default <code>GITHUB_TOKEN</code>{' '}
+          starts <code>pull_request</code> workflows in an approval-required
+          state. A user with write access has to approve the runs, and required
+          status checks stay blocked until then. Runs waiting for approval
+          expire after 30 days. See{' '}
+          <a href='https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow'>
+            Triggering a workflow
+          </a>
+          ,{' '}
+          <a href='https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks'>
+            Approving workflow runs from forks
+          </a>
+          , and{' '}
+          <a href='https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches'>
+            About protected branches
+          </a>
+          .
+        </p>
+        <p className='setup-note'>
+          PR #547 is an example: Build and Test passed, but each run first
+          finished with <code>action_required</code>, and the second attempt
+          started with <code>nyaomaru</code> as the triggering actor. Green
+          checks do not mean the runs started without approval.
+        </p>
+        <p className='setup-note'>
+          A GitHub App installation token or a PAT starts{' '}
+          <code>pull_request</code> workflows without that approval prompt. Use
+          it in the examples above by changing only the token lines:
+        </p>
+        <CodeTabs
+          items={tokenChanges}
+          className='mt-4'
+          ariaLabel='Token changes for the composite Action and reusable workflow'
+        />
+        <p className='setup-note'>
+          For the Action, the token can also come from{' '}
+          <code>CHANGELOG_BOT_APP_ID</code>,{' '}
+          <code>CHANGELOG_BOT_APP_PRIVATE_KEY</code>, and optionally{' '}
+          <code>CHANGELOG_BOT_APP_INSTALLATION_ID</code> in <code>env</code>;
+          omit <code>GITHUB_TOKEN</code> in that case. Store tokens and the App
+          private key under Settings &gt; Secrets and variables &gt; Actions.
+          Grant Contents and Pull requests read and write access, plus Issues
+          read and write only for labels. When using <code>GITHUB_TOKEN</code>,
+          enable{' '}
+          <strong>
+            Allow GitHub Actions to create and approve pull requests
+          </strong>{' '}
+          in Actions settings. See{' '}
+          <a href='https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens'>
+            Managing your personal access tokens
+          </a>
+          ,{' '}
+          <a href='https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/making-authenticated-api-requests-with-a-github-app-in-a-github-actions-workflow'>
+            GitHub App authentication in a workflow
+          </a>
+          , and{' '}
+          <a href='https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository'>
+            Managing GitHub Actions settings
+          </a>{' '}
+          for details.
+        </p>
+      </section>
       <section
         className='setup-section setup-authentication'
         id='authentication'
