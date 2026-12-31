@@ -98,6 +98,141 @@ const reusableWorkflow = [
   '      REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
 ].join('\n');
 
+const actionPatWorkflow = [
+  'name: Update changelog',
+  'on:',
+  '  release:',
+  '    types: [published]',
+  'permissions:',
+  '  contents: read',
+  'jobs:',
+  '  changelog:',
+  '    runs-on: ubuntu-latest',
+  '    steps:',
+  '      - uses: actions/checkout@v4',
+  '        with:',
+  '          fetch-depth: 0',
+  `      - uses: necoz-oss/changelog-bot@v${ACTION_VERSION}`,
+  '        with:',
+  '          release-tag: ${{ github.event.release.tag_name }}',
+  '          release-name: ${{ github.event.release.tag_name }}',
+  `          npm-version: ${CLI_VERSION}`,
+  '        env:',
+  '          GITHUB_TOKEN: ${{ secrets.REPO_TOKEN }}',
+].join('\n');
+
+const actionAppWorkflow = [
+  'name: Update changelog',
+  'on:',
+  '  release:',
+  '    types: [published]',
+  'permissions:',
+  '  contents: read',
+  'jobs:',
+  '  changelog:',
+  '    runs-on: ubuntu-latest',
+  '    steps:',
+  '      - uses: actions/checkout@v4',
+  '        with:',
+  '          fetch-depth: 0',
+  '      - id: app-token',
+  '        uses: actions/create-github-app-token@v3',
+  '        with:',
+  '          app-id: ${{ vars.CHANGELOG_BOT_APP_ID }}',
+  '          private-key: ${{ secrets.CHANGELOG_BOT_APP_PRIVATE_KEY }}',
+  '          permission-contents: write',
+  '          permission-pull-requests: write',
+  '          # permission-issues: write # add only when the App should apply labels',
+  `      - uses: necoz-oss/changelog-bot@v${ACTION_VERSION}`,
+  '        with:',
+  '          release-tag: ${{ github.event.release.tag_name }}',
+  '          release-name: ${{ github.event.release.tag_name }}',
+  `          npm-version: ${CLI_VERSION}`,
+  '        env:',
+  '          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}',
+].join('\n');
+
+const reusablePatWorkflow = [
+  'name: Changelog',
+  'on:',
+  '  release:',
+  '    types: [published]',
+  'permissions:',
+  '  contents: read',
+  'jobs:',
+  '  changelog:',
+  `    uses: necoz-oss/changelog-bot/.github/workflows/changelog-v1.yaml@v${ACTION_VERSION}`,
+  '    with:',
+  '      release_tag: ${{ github.event.release.tag_name }}',
+  '      release_name: ${{ github.event.release.tag_name }}',
+  `      npm_version: ${CLI_VERSION}`,
+  '    secrets:',
+  '      REPO_TOKEN: ${{ secrets.REPO_TOKEN }}',
+].join('\n');
+
+const reusableAppWorkflow = [
+  'name: Changelog',
+  'on:',
+  '  release:',
+  '    types: [published]',
+  'permissions:',
+  '  contents: read',
+  'jobs:',
+  '  token:',
+  '    runs-on: ubuntu-latest',
+  '    outputs:',
+  '      token: ${{ steps.app-token.outputs.token }}',
+  '    steps:',
+  '      - id: app-token',
+  '        uses: actions/create-github-app-token@v3',
+  '        with:',
+  '          app-id: ${{ vars.CHANGELOG_BOT_APP_ID }}',
+  '          private-key: ${{ secrets.CHANGELOG_BOT_APP_PRIVATE_KEY }}',
+  '          permission-contents: write',
+  '          permission-pull-requests: write',
+  '          # permission-issues: write # add only when the App should apply labels',
+  '  changelog:',
+  '    needs: token',
+  `    uses: necoz-oss/changelog-bot/.github/workflows/changelog-v1.yaml@v${ACTION_VERSION}`,
+  '    with:',
+  '      release_tag: ${{ github.event.release.tag_name }}',
+  '      release_name: ${{ github.event.release.tag_name }}',
+  `      npm_version: ${CLI_VERSION}`,
+  '    secrets:',
+  '      REPO_TOKEN: ${{ needs.token.outputs.token }}',
+].join('\n');
+
+const tokenExamples = [
+  {
+    value: 'action-pat',
+    label: 'Action + PAT',
+    language: 'yaml',
+    code: actionPatWorkflow,
+    copy: { ariaLabel: 'Copy GitHub Action PAT workflow' },
+  },
+  {
+    value: 'action-app',
+    label: 'Action + App',
+    language: 'yaml',
+    code: actionAppWorkflow,
+    copy: { ariaLabel: 'Copy GitHub Action App workflow' },
+  },
+  {
+    value: 'reusable-pat',
+    label: 'Reusable + PAT',
+    language: 'yaml',
+    code: reusablePatWorkflow,
+    copy: { ariaLabel: 'Copy reusable workflow PAT example' },
+  },
+  {
+    value: 'reusable-app',
+    label: 'Reusable + App',
+    language: 'yaml',
+    code: reusableAppWorkflow,
+    copy: { ariaLabel: 'Copy reusable workflow App example' },
+  },
+] as const;
+
 const setupMethods = [
   {
     title: 'CLI',
@@ -264,6 +399,98 @@ export default function SetupPage() {
           <code>GITHUB_TOKEN</code>. Grant <code>contents: write</code> and{' '}
           <code>pull-requests: write</code> so it can create the changelog pull
           request.
+        </p>
+      </section>
+
+      <section
+        className='setup-section'
+        id='workflow-approvals'
+        aria-labelledby='workflow-approvals-title'
+      >
+        <div className='section-heading'>
+          <h2 id='workflow-approvals-title'>Workflow runs and approvals</h2>
+        </div>
+        <p className='section-description'>
+          A changelog PR created with the default <code>GITHUB_TOKEN</code> can
+          start <code>pull_request</code> workflows in an approval-required
+          state. Pushes and most other events triggered with that token do not
+          create workflow runs, including label changes. The exception is{' '}
+          <code>opened</code>, <code>synchronize</code>, and{' '}
+          <code>reopened</code>: when a workflow using <code>GITHUB_TOKEN</code>{' '}
+          creates or updates a PR, GitHub creates the matching runs and waits
+          for approval. A user with write access can select{' '}
+          <strong>Approve workflows to run</strong>. Runs waiting for approval
+          expire after 30 days and fail.
+        </p>
+        <p className='setup-note'>
+          An approval-required run has not reported successful checks. If branch
+          protection requires those checks, the PR stays blocked until a
+          maintainer approves the runs and they pass. Pending or missing
+          required checks also prevent merging. See{' '}
+          <a href='https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow'>
+            Triggering a workflow
+          </a>
+          ,{' '}
+          <a href='https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks'>
+            Approving workflow runs from forks
+          </a>
+          , and{' '}
+          <a href='https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches'>
+            About protected branches
+          </a>
+          .
+        </p>
+        <p className='setup-note'>
+          The 1.0.0 changelog PR #547 used <code>GITHUB_TOKEN</code>. Build and
+          Test both passed, but each run first finished with{' '}
+          <code>action_required</code>. A second attempt started about 40
+          seconds later with <code>nyaomaru</code> as the triggering actor and
+          passed. The PR review approval came later. Green checks and a
+          maintainer name in the run do not mean the runs started without
+          approval.
+        </p>
+        <p className='setup-note'>
+          A GitHub App installation token or a PAT makes{' '}
+          <code>pull_request</code> workflows run automatically without that
+          approval prompt. Fork approval settings can still apply. Use{' '}
+          <code>GITHUB_TOKEN</code> in <code>env</code> for the composite
+          Action, or pass the token as <code>REPO_TOKEN</code> to the reusable
+          workflow. The Action can also mint an installation token from{' '}
+          <code>CHANGELOG_BOT_APP_ID</code>,{' '}
+          <code>CHANGELOG_BOT_APP_PRIVATE_KEY</code>, and optionally{' '}
+          <code>CHANGELOG_BOT_APP_INSTALLATION_ID</code>. Omit{' '}
+          <code>GITHUB_TOKEN</code> in that case.
+        </p>
+        <CodeTabs
+          items={tokenExamples}
+          className='mt-4'
+          ariaLabel='Token examples for the composite Action and reusable workflow'
+        />
+        <p className='setup-note'>
+          Use a fine-grained PAT limited to the target repositories with{' '}
+          <code>Contents: Read and write</code> and{' '}
+          <code>Pull requests: Read and write</code>. For a GitHub App, install
+          it only on repositories that need changelog PRs with the same
+          permissions. Add <code>Issues: Read and write</code> only when labels
+          should be applied; the PR is still created if labeling fails. When
+          using <code>GITHUB_TOKEN</code>, enable{' '}
+          <strong>
+            Allow GitHub Actions to create and approve pull requests
+          </strong>{' '}
+          in Actions settings. See{' '}
+          <a href='https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens'>
+            Managing your personal access tokens
+          </a>
+          ,{' '}
+          <a href='https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/making-authenticated-api-requests-with-a-github-app-in-a-github-actions-workflow'>
+            Making authenticated API requests with a GitHub App in a GitHub
+            Actions workflow
+          </a>
+          , and{' '}
+          <a href='https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository'>
+            Managing GitHub Actions settings for a repository
+          </a>
+          .
         </p>
       </section>
 

@@ -499,7 +499,8 @@ h2 {
 .setup-supported-node code,
 .setup-note code,
 .setup-steps code,
-.setup-auth-list code {
+.setup-auth-list code,
+.setup-section .section-description code {
   color: var(--code-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.9em;
@@ -508,6 +509,14 @@ h2 {
   margin: 15px 0 0;
   color: var(--muted);
   font-size: 14px;
+}
+.setup-note a {
+  color: var(--accent);
+}
+.setup-note a:hover,
+.setup-note a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .setup-steps {
   display: grid;
