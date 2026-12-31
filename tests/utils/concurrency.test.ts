@@ -1,10 +1,17 @@
 import { describe, expect, test } from '@jest/globals';
 import { mapConcurrent } from '@/utils/concurrency.js';
 
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
   });
+  return { promise, resolve };
 }
 
 // WHY: Every invalid limit must collapse to the same sequential fallback, so the
@@ -32,17 +39,26 @@ describe('mapConcurrent', () => {
   });
 
   test('preserves original element order when tasks finish out of order', async () => {
-    // Tasks finish in reverse order: task 0 takes 40ms, task 3 takes 5ms
-    const taskDelaysInMs = [40, 25, 10, 5];
-    const results = await mapConcurrent(
-      taskDelaysInMs,
-      4,
-      async (sleepDuration, itemIndex) => {
-        await delay(sleepDuration);
-        return `result-${itemIndex}`;
-      },
-    );
+    const deferreds = [0, 1, 2, 3].map(() => createDeferred<string>());
+    const startedIndices: number[] = [];
+    const completionOrder: number[] = [];
 
+    const resultsPromise = mapConcurrent([0, 1, 2, 3], 4, async (itemIndex) => {
+      startedIndices.push(itemIndex);
+      const value = await deferreds[itemIndex]!.promise;
+      completionOrder.push(itemIndex);
+      return value;
+    });
+
+    // Wait for all 4 workers to start before resolving in reverse order.
+    expect(startedIndices).toEqual([0, 1, 2, 3]);
+    for (const index of [3, 2, 1, 0]) {
+      deferreds[index]!.resolve(`result-${index}`);
+      await Promise.resolve();
+    }
+
+    const results = await resultsPromise;
+    expect(completionOrder).toEqual([3, 2, 1, 0]);
     expect(results).toEqual(['result-0', 'result-1', 'result-2', 'result-3']);
   });
 
@@ -50,11 +66,15 @@ describe('mapConcurrent', () => {
     const totalItems = 15;
     const concurrencyLimit = 3;
     const items = Array.from({ length: totalItems }, (_, index) => index);
+    const pending: Array<{
+      itemValue: number;
+      resolve: (value: number) => void;
+    }> = [];
 
     let activeTaskCount = 0;
     let maxObservedConcurrency = 0;
 
-    const results = await mapConcurrent(
+    const resultsPromise = mapConcurrent(
       items,
       concurrencyLimit,
       async (itemValue) => {
@@ -64,17 +84,33 @@ describe('mapConcurrent', () => {
           activeTaskCount,
         );
 
-        // Small async delay to allow other workers to run
-        await delay(10);
+        const deferred = createDeferred<number>();
+        pending.push({ itemValue, resolve: deferred.resolve });
+        const doubled = await deferred.promise;
 
         activeTaskCount -= 1;
-        return itemValue * 2;
+        return doubled;
       },
     );
 
+    let completedCount = 0;
+    while (completedCount < totalItems) {
+      await Promise.resolve();
+      if (pending.length === 0) {
+        continue;
+      }
+      expect(activeTaskCount).toBeLessThanOrEqual(concurrencyLimit);
+      // Resolve the newest started item to keep completion order varied.
+      const next = pending.pop()!;
+      next.resolve(next.itemValue * 2);
+      completedCount += 1;
+    }
+
+    const results = await resultsPromise;
     expect(results).toEqual(items.map((itemValue) => itemValue * 2));
     expect(maxObservedConcurrency).toBe(concurrencyLimit);
     expect(activeTaskCount).toBe(0);
+    expect(pending).toHaveLength(0);
   });
 
   test('handles arrays smaller than the concurrency limit', async () => {
